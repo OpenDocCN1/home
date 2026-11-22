@@ -240,7 +240,7 @@ def annas_fetch(args):
     # https://annas-archive.gl/search
     # ?index=&page=1&sort=newest&content=book_nonfiction
     # &content=book_unknown&ext=pdf&ext=epub&lang=en&display=&q=tarot
-    with cdp_create_driver(args.headless) as page:
+    with cdp_create_driver(not args.no_headless) as page:
         f = open(args.ofname, 'a', encoding='utf8')
         qry_ext = ''.join(f'&ext={e}' for e in args.ext)
         qry_cont = ''.join(f'&content={c}' for c in args.content)
@@ -254,7 +254,7 @@ def annas_fetch(args):
             )
             print(url)
             html = cdp_get_html_retry(page, url, '.header-inner-top', args.retry,
-                                      args.ddos_timeout, f'search:{i}', args.headless)
+                                      args.ddos_timeout, f'search:{i}', not args.no_headless)
             rt = pq(html)
             el_links = rt.find('a.text-lg[href^="/md5/"]')
             if not el_links:
@@ -274,11 +274,11 @@ def annas_fetch(args):
 
 
 def download_annas(args):
-    with cdp_create_driver(args.headless) as page:
+    with cdp_create_driver(not args.no_headless) as page:
         hash_ = args.hash
         url = f'https://{HOST}/md5/{hash_}'
         html = cdp_get_html_retry(page, url, '.text-gray-800', args.retry,
-                                  args.ddos_timeout, f'md5:{hash_}', args.headless)
+                                  args.ddos_timeout, f'md5:{hash_}', not args.no_headless)
         rt = pq(html)
         title = rt.find('div.font-semibold:nth-child(4)') \
             .text().strip().replace(' 🔍', '')
@@ -301,7 +301,7 @@ def download_annas(args):
         url = f'https://{HOST}{url}'
         # url = f'https://{HOST}/slow_download/{hash_}/0/{idx}'
         html = cdp_get_html_retry(page, url, '.bg-gray-200', args.retry,
-                                  args.ddos_timeout, f'slow:{hash_}', args.headless)
+                                  args.ddos_timeout, f'slow:{hash_}', not args.no_headless)
         rt = pq(html)
         link = rt.find('.bg-gray-200').eq(0).text().strip()
         r = request_retry('GET', link, headers=dft_hdr, stream=True,
@@ -350,7 +350,7 @@ def annas_dedup(args):
 def reg_subparser(subparsers):
     dl_annas_parser = subparsers.add_parser("annas", help="下载文件")
     dl_annas_parser.add_argument("hash", help="文件哈希")
-    dl_annas_parser.add_argument("-H", "--headless", action='store_true', help="无头模式")
+    dl_annas_parser.add_argument("-H", "--no_headless", action='store_true', help="有头模式")
     dl_annas_parser.add_argument("-r", "--retry", type=int, default=10, help="重试")
     dl_annas_parser.add_argument("--ddos-timeout", type=int, default=600,
                                  help="人工验证最长等待秒数")
@@ -358,14 +358,14 @@ def reg_subparser(subparsers):
 
     annas_batch_parser = subparsers.add_parser("annas-batch", help="下载文件")
     annas_batch_parser.add_argument("flist", help="JSONL 列表文件")
-    annas_batch_parser.add_argument("-t", "--threads", type=int, default=8, help="线程数")
+    annas_batch_parser.add_argument("-t", "--threads", type=int, default=4, help="线程数")
     annas_batch_parser.add_argument("-s", "--site", default='annas',
                                     choices=['slow', 'bt', 'lgli'], help="站点")
     annas_batch_parser.add_argument("-st", "--start", type=int, default=0, help="起始")
     annas_batch_parser.add_argument("-r", "--retry", type=int, default=10, help="重试")
     annas_batch_parser.add_argument("--ddos-timeout", type=int, default=600,
                                     help="人工验证最长等待秒数")
-    annas_batch_parser.add_argument("-H", "--headless", action='store_true', help="无头模式")
+    annas_batch_parser.add_argument("-H", "--no_headless", action='store_true', help="有头模式")
     annas_batch_parser.set_defaults(func=annas_batch)
 
     annas_fetch_parser = subparsers.add_parser("annas-fetch", help="抓取搜索列表")
@@ -382,7 +382,7 @@ def reg_subparser(subparsers):
     annas_fetch_parser.add_argument("--ddos-timeout", type=int, default=600,
                                     help="人工验证最长等待秒数")
     annas_fetch_parser.add_argument("-y", "--year", type=int, help="年份")
-    annas_fetch_parser.add_argument("-H", "--headless", action='store_true', help="无头模式")
+    annas_fetch_parser.add_argument("-H", "--no_headless", action='store_true', help="有头模式")
     annas_fetch_parser.set_defaults(func=annas_fetch)
 
     annas_dedup_parser = subparsers.add_parser("annas-dedup", help="去重文件")
@@ -400,7 +400,7 @@ def main():
     subparsers = parser.add_subparsers()
     reg_subparser(subparsers)
     args = parser.parse_args()
-    args.headless = getattr(args, 'headless', False)
+    args.no_headless = getattr(args, 'no_headless', False)
     args.ddos_timeout = getattr(args, 'ddos_timeout', 600) * 1000
     args.func(args)
 
